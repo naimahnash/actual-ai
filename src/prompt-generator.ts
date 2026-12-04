@@ -7,6 +7,7 @@ import {
 import PromptTemplateException from './exceptions/prompt-template-exception';
 import { isToolEnabled, isFeatureEnabled } from './config';
 import { transformRulesToDescriptions } from './utils/rule-utils';
+import { extractRetailProductNames } from './transaction/retail-hold';
 
 class PromptGenerator implements PromptGeneratorI {
   private readonly promptTemplate: string;
@@ -84,6 +85,12 @@ class PromptGenerator implements PromptGeneratorI {
         if (splitProducts.length > 0) {
           description = splitProducts.join('; ');
         }
+      }
+
+      // Other retailers itemized by retail sync (#Target-Product-Name..., same layout as the noter)
+      if (/#[A-Za-z0-9]+-Product-Name/.test(description)) {
+        const names = extractRetailProductNames(description);
+        if (names) description = names.join('; ');
       }
 
       return {

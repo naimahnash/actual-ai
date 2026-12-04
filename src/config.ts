@@ -41,6 +41,13 @@ export const groqApiKey = process.env.GROQ_API_KEY ?? '';
 export const groqModel = process.env.GROQ_MODEL ?? 'llama-3.3-70b-versatile';
 export const groqBaseURL = process.env.GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1';
 export const valueSerpApiKey = process.env.VALUESERP_API_KEY ?? '';
+/** retailSyncWorkflow: retailers whose charges wait for itemization, and how long they wait. */
+export const retailSyncRetailers = (process.env.RETAIL_SYNC_RETAILERS ?? 'Target')
+  .split(',').map((s) => s.trim()).filter(Boolean);
+const parsedRetailHoldDays = Number.parseInt(process.env.RETAIL_SYNC_HOLD_DAYS ?? '', 10);
+export const retailSyncHoldDays = Number.isFinite(parsedRetailHoldDays) && parsedRetailHoldDays >= 0
+  ? parsedRetailHoldDays
+  : 14;
 
 // Optional per-deployment overrides for LLM rate limits.
 // `null` → use provider default; `0` → disable that axis; `>0` → custom limit.
@@ -136,6 +143,12 @@ function registerStandardFeatures() {
     enabled: enabledFeatures.includes('paypalNoterWorkflow'),
     defaultValue: false,
     description: 'Ignore all PayPal transactions',
+  };
+
+  features.retailSyncWorkflow = {
+    enabled: enabledFeatures.includes('retailSyncWorkflow'),
+    defaultValue: false,
+    description: 'Hold RETAIL_SYNC_RETAILERS charges until a retail-sync tool tags them, for up to RETAIL_SYNC_HOLD_DAYS',
   };
 
   features.ebayNoterWorkflow = {

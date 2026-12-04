@@ -1,7 +1,8 @@
 import { TransactionEntity } from '@actual-app/core/src/types/models';
 import { APIAccountEntity, APIPayeeEntity } from '@actual-app/core/src/server/api-models';
 import { APICategoryEntity, APICategoryGroupEntity } from '../types';
-import { isFeatureEnabled } from '../config';
+import { isFeatureEnabled, retailSyncHoldDays, retailSyncRetailers } from '../config';
+import { shouldHoldForRetailSync } from './retail-hold';
 import TagService from './tag-service';
 
 class TransactionFilterer {
@@ -214,6 +215,35 @@ class TransactionFilterer {
         return !shouldIgnore;
       },
       'Is Amazon transaction (amazonNoterWorkflow enabled)',
+    );
+
+    filteredTransactions = this.applyFilter(
+      filteredTransactions,
+      (transaction) => {
+        if (!isFeatureEnabled('retailSyncWorkflow')) return true;
+        if (aiReclassifyCategoryId && transaction.category === aiReclassifyCategoryId) return true;
+
+        const payeeName = payees.find((p) => p.id === transaction.payee)?.name;
+        const parentTx = transaction.parent_id
+          ? transactions.find((t) => t.id === transaction.parent_id)
+          : undefined;
+        const parent = parentTx
+          ? { ...parentTx, payeeName: payees.find((p) => p.id === parentTx.payee)?.name }
+          : undefined;
+
+        const hold = shouldHoldForRetailSync(transaction, payeeName, parent, {
+          retailers: retailSyncRetailers,
+          holdDays: retailSyncHoldDays,
+        });
+        if (hold) {
+          console.log(
+            `Holding retail transaction for itemization: [Payee: ${payeeName ?? transaction.imported_payee}, `
+            + `Date: ${transaction.date}, Amount: ${transaction.amount}]`,
+          );
+        }
+        return !hold;
+      },
+      'Is retail transaction awaiting itemization (retailSyncWorkflow enabled)',
     );
 
     filteredTransactions = this.applyFilter(
